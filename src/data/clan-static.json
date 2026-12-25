@@ -1,0 +1,204 @@
+{
+  "sampleScheduleRows": [
+    {
+      "id": "s1",
+      "member": "星野",
+      "bossId": "b1",
+      "damageWan": 230,
+      "note": "先出，破甲优先"
+    },
+    {
+      "id": "s2",
+      "member": "真步的茶会",
+      "bossId": "b1",
+      "damageWan": 215,
+      "note": "收尾刀"
+    },
+    {
+      "id": "s3",
+      "member": "咕咕",
+      "bossId": "b1",
+      "damageWan": 180,
+      "note": "补刀"
+    },
+    {
+      "id": "s4",
+      "member": "饭团战士",
+      "bossId": "b2",
+      "damageWan": 260,
+      "note": "主刀"
+    },
+    {
+      "id": "s5",
+      "member": "凯露的尾巴",
+      "bossId": "b2",
+      "damageWan": 240,
+      "note": ""
+    },
+    {
+      "id": "s6",
+      "member": "白夜",
+      "bossId": "b3",
+      "damageWan": 210,
+      "note": "法队"
+    },
+    {
+      "id": "s7",
+      "member": "佩可亲卫队",
+      "bossId": "b3",
+      "damageWan": 205,
+      "note": ""
+    },
+    {
+      "id": "s8",
+      "member": "可可萝的尾巴",
+      "bossId": "b4",
+      "damageWan": 225,
+      "note": "物理"
+    },
+    {
+      "id": "s9",
+      "member": "月下茶会",
+      "bossId": "b5",
+      "damageWan": 235,
+      "note": "尾刀预留"
+    }
+  ],
+  "clanTimelines": [
+    {
+      "id": "tl-wolf",
+      "title": "狼狗拳 · 一王标准轴（示例）",
+      "boss": "一王",
+      "team": [
+        "1043",
+        "1017",
+        "1037",
+        "1028",
+        "1059"
+      ],
+      "notes": "1:24 前完成破甲，1:05 后集中释放 UB；可可萝需先开加速。",
+      "entries": [
+        {
+          "time": 30,
+          "charId": "1028",
+          "action": "咲恋开 UB，给真琴充 TP"
+        },
+        {
+          "time": 42,
+          "charId": "1059",
+          "action": "可可萝加速，全队行动提前"
+        },
+        {
+          "time": 58,
+          "charId": "1043",
+          "action": "真琴 UB 破甲，对齐狼牙"
+        },
+        {
+          "time": 64,
+          "charId": "1017",
+          "action": "香织 UB 连击叠伤"
+        },
+        {
+          "time": 75,
+          "charId": "1037",
+          "action": "智 UB 爆发，注意 TP 已满"
+        },
+        {
+          "time": 90,
+          "charId": "1043",
+          "action": "真琴第二次破甲循环开始"
+        },
+        {
+          "time": 104,
+          "charId": "1028",
+          "action": "咲恋第二次充能"
+        }
+      ]
+    },
+    {
+      "id": "tl-magic",
+      "title": "法蒸队 · 三王轴（示例）",
+      "boss": "三王",
+      "team": [
+        "1070",
+        "1044",
+        "1036",
+        "1012",
+        "1015"
+      ],
+      "notes": "似似花分身与伊莉亚 UB 对齐；美里在 1:00 左右抬血。",
+      "entries": [
+        {
+          "time": 20,
+          "charId": "1070",
+          "action": "似似花开 UB，铺分身"
+        },
+        {
+          "time": 35,
+          "charId": "1036",
+          "action": "镜华 UB 点杀"
+        },
+        {
+          "time": 50,
+          "charId": "1044",
+          "action": "伊莉亚 UB（注意血量）"
+        },
+        {
+          "time": 66,
+          "charId": "1015",
+          "action": "美里 UB 抬血 + 护盾"
+        },
+        {
+          "time": 80,
+          "charId": "1012",
+          "action": "初音 UB 全体补伤"
+        },
+        {
+          "time": 95,
+          "charId": "1036",
+          "action": "第二轮镜华 UB"
+        }
+      ]
+    },
+    {
+      "id": "tl-tail",
+      "title": "收尾耐久 · 五王磨血轴（示例）",
+      "boss": "五王",
+      "team": [
+        "1058",
+        "1047",
+        "1010",
+        "1002",
+        "1028"
+      ],
+      "notes": "以生存为主，等待 UB 自然循环。",
+      "entries": [
+        {
+          "time": 25,
+          "charId": "1058",
+          "action": "佩可 UB 自愈"
+        },
+        {
+          "time": 45,
+          "charId": "1028",
+          "action": "咲恋充能"
+        },
+        {
+          "time": 60,
+          "charId": "1010",
+          "action": "真步群奶"
+        },
+        {
+          "time": 85,
+          "charId": "1047",
+          "action": "纯 UB 护盾"
+        },
+        {
+          "time": 100,
+          "charId": "1058",
+          "action": "佩可第二轮 UB"
+        }
+      ]
+    }
+  ]
+}

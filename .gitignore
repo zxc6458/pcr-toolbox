@@ -1,0 +1,23 @@
+# Dependencies & builds
+node_modules/
+dist/
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+*.local
+
+# Scraped / generated game data (run `npm run sync:data` to fetch fresh data)
+src/data/characters.json
+src/data/exequipment.json
+src/data/exequipment_cn.json
+src/data/clanbattle.generated.json
+scripts/.cache/
+
+# Runtime state, logs, credentials & screenshots
+server/data/
+screenshots/
+*.sqlite3
+accounts.json
+.env
+.env.*
