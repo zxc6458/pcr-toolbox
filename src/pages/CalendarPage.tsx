@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Clock, Info } from 'lucide-react';
-import { calendarMeta, events, gachaPools } from '../data/calendar';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock, Info, RefreshCw } from 'lucide-react';
+import { calendarMeta, events as staticEvents, gachaPools as staticPools } from '../data/calendar';
+import { showToast } from '../lib/toast';
+import type { GachaPool, GameEvent } from '../types';
 import {
   dateKey,
   formatDateTime,
@@ -37,40 +39,66 @@ interface AgendaItem {
   reminder: ReminderTarget;
 }
 
-const agenda: AgendaItem[] = [
-  ...events.map((item) => ({
-    key: `event-${item.id}`,
-    title: item.title,
-    badge: item.kind,
-    badgeClass: eventKindClass(item.kind),
-    start: item.start,
-    end: item.end,
-    description: item.description,
-    featured: [] as string[],
-    reminder: {
-      targetId: `event:${item.id}`,
-      label: item.title,
+interface LiveCalendarPayload {
+  source: string;
+  fetched_at: string;
+  events: GameEvent[];
+  gacha_pools: GachaPool[];
+  errors?: { home?: string; gacha?: string };
+}
+
+const LIVE_CALENDAR_KEY = 'pcr.liveCalendar.v1';
+
+function loadCachedLiveCalendar(): LiveCalendarPayload | null {
+  try {
+    const raw = window.localStorage.getItem(LIVE_CALENDAR_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as LiveCalendarPayload;
+    if (parsed && Array.isArray(parsed.events) && Array.isArray(parsed.gacha_pools)) {
+      return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function buildAgenda(evts: GameEvent[], pools: GachaPool[]): AgendaItem[] {
+  return [
+    ...evts.map((item) => ({
+      key: `event-${item.id}`,
+      title: item.title,
+      badge: item.kind,
+      badgeClass: eventKindClass(item.kind),
       start: item.start,
       end: item.end,
-    },
-  })),
-  ...gachaPools.map((pool) => ({
-    key: `pool-${pool.id}`,
-    title: pool.title,
-    badge: pool.type,
-    badgeClass: poolTypeClass(pool.type),
-    start: pool.start,
-    end: pool.end,
-    description: pool.note ?? '',
-    featured: pool.featured,
-    reminder: {
-      targetId: `pool:${pool.id}`,
-      label: pool.title,
+      description: item.description,
+      featured: [] as string[],
+      reminder: {
+        targetId: `event:${item.id}`,
+        label: item.title,
+        start: item.start,
+        end: item.end,
+      },
+    })),
+    ...pools.map((pool) => ({
+      key: `pool-${pool.id}`,
+      title: pool.title,
+      badge: pool.type,
+      badgeClass: poolTypeClass(pool.type),
       start: pool.start,
       end: pool.end,
-    },
-  })),
-];
+      description: pool.note ?? '',
+      featured: pool.featured,
+      reminder: {
+        targetId: `pool:${pool.id}`,
+        label: pool.title,
+        start: pool.start,
+        end: pool.end,
+      },
+    })),
+  ];
+}
 
 function byStatusThenStart(a: AgendaItem, b: AgendaItem, now: number): number {
   const order = { ongoing: 0, upcoming: 1, ended: 2 } as const;
@@ -114,6 +142,87 @@ export function CalendarPage() {
     month: today.getMonth(),
   }));
   const [selectedKey, setSelectedKey] = useState(() => dateKey(today));
+  const [liveData, setLiveData] = useState<LiveCalendarPayload | null>(() => loadCachedLiveCalendar());
+  const [sourceMode, setSourceMode] = useState<'live' | 'merged' | 'static'>(() =>
+    loadCachedLiveCalendar() ? 'merged' : 'static',
+  );
+  const [syncing, setSyncing] = useState(false);
+
+  const agenda = useMemo(() => {
+    if (liveData && sourceMode === 'live') {
+      return buildAgenda(liveData.events, liveData.gacha_pools);
+    }
+    if (liveData && sourceMode === 'merged') {
+      return buildAgenda(
+        [...liveData.events, ...staticEvents],
+        [...liveData.gacha_pools, ...staticPools],
+      );
+    }
+    return buildAgenda(staticEvents, staticPools);
+  }, [liveData, sourceMode]);
+
+  async function syncFromGame(): Promise<void> {
+    setSyncing(true);
+    try {
+      const response = await fetch('/api/account/calendar', {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (response.status === 401) {
+        showToast({
+          title: '请先登录个人中心',
+          message: '请先在左侧「个人中心」完成账号登录，再从游戏服务器同步实时活动。',
+          tone: 'warn',
+        });
+        return;
+      }
+      const payload = (await response.json().catch(() => null)) as {
+        message?: string;
+        data?: LiveCalendarPayload;
+      } | null;
+      if (!response.ok || !payload?.data) {
+        showToast({
+          title: '同步实时活动失败',
+          message: payload?.message || `读取失败（HTTP ${response.status}）。`,
+          tone: 'warn',
+        });
+        return;
+      }
+      setLiveData(payload.data);
+      setSourceMode(
+        payload.data.events.length + payload.data.gacha_pools.length > 0 ? 'live' : 'merged',
+      );
+      try {
+        window.localStorage.setItem(LIVE_CALENDAR_KEY, JSON.stringify(payload.data));
+      } catch {
+        // ignore
+      }
+      showToast({
+        title: '已同步游戏实时活动',
+        message: `共读取 ${payload.data.events.length} 项活动/庆典、${payload.data.gacha_pools.length} 个卡池。`,
+        tone: 'success',
+      });
+    } catch {
+      showToast({
+        title: '同步实时活动失败',
+        message: '无法连接后端接口，请稍后再试。',
+        tone: 'warn',
+      });
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  function clearLiveCache(): void {
+    setLiveData(null);
+    setSourceMode('static');
+    try {
+      window.localStorage.removeItem(LIVE_CALENDAR_KEY);
+    } catch {
+      // ignore
+    }
+  }
 
   const cells = useMemo(() => getMonthMatrix(view.year, view.month), [view]);
   const selectedDate = useMemo(() => {
@@ -132,14 +241,14 @@ export function CalendarPage() {
       if (items.length > 0) map.set(key, items);
     }
     return map;
-  }, [cells]);
+  }, [cells, agenda]);
 
   const selectedItems = useMemo(
     () =>
       agenda
         .filter((item) => occursOnDay(item.start, item.end, selectedDate))
         .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime()),
-    [selectedDate],
+    [selectedDate, agenda],
   );
 
   const activeEvents = useMemo(
@@ -147,14 +256,14 @@ export function CalendarPage() {
       agenda
         .filter((item) => item.key.startsWith('event-') && getStatus(item.start, item.end, now) !== 'ended')
         .sort((a, b) => byStatusThenStart(a, b, now)),
-    [now],
+    [now, agenda],
   );
   const activePools = useMemo(
     () =>
       agenda
         .filter((item) => item.key.startsWith('pool-') && getStatus(item.start, item.end, now) !== 'ended')
         .sort((a, b) => byStatusThenStart(a, b, now)),
-    [now],
+    [now, agenda],
   );
 
   const shiftMonth = (delta: number) => {
@@ -191,15 +300,54 @@ export function CalendarPage() {
 
       <section className="notice">
         <Info size={16} />
-        <p>
-          本页活动与卡池日程整理自官方「{calendarMeta.label}」（
-          {formatDateTime(calendarMeta.publishedAt)} 发布，{formatDateTime(calendarMeta.organizedAt)}{' '}
-          人工校对）。图中“维护后”按 11:00 记录；礼包、商店与更新情报等条目未列入日历。完整内容见{' '}
-          <a href={calendarMeta.sourceUrl} target="_blank" rel="noreferrer">
-            官方原帖
-          </a>
-          。
-        </p>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <p style={{ margin: 0 }}>
+            {liveData ? (
+              <>
+                已接入游戏服务器实时数据（同步于 {formatDateTime(liveData.fetched_at)}：
+                {liveData.events.length} 项活动/庆典、{liveData.gacha_pools.length} 个卡池）。
+                未同步时默认显示官方「{calendarMeta.label}」静态排期。
+              </>
+            ) : (
+              <>
+                当前显示官方「{calendarMeta.label}」静态排期（
+                {formatDateTime(calendarMeta.publishedAt)} 发布）；登录「个人中心」后可点击右侧按钮直接从游戏服务器读取当前实时活动与卡池。
+              </>
+            )}
+          </p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={syncing}
+              onClick={() => void syncFromGame()}
+            >
+              <RefreshCw size={14} />
+              {syncing ? '正在登录游戏同步…' : '从游戏服务器同步实时活动'}
+            </button>
+            {liveData ? (
+              <>
+                <button
+                  type="button"
+                  className={cx('btn btn-sm', sourceMode === 'live' ? 'btn-primary' : 'btn-soft')}
+                  onClick={() => setSourceMode('live')}
+                >
+                  仅看游戏实时
+                </button>
+                <button
+                  type="button"
+                  className={cx('btn btn-sm', sourceMode === 'merged' ? 'btn-primary' : 'btn-soft')}
+                  onClick={() => setSourceMode('merged')}
+                >
+                  合并静态排期
+                </button>
+                <button type="button" className="btn btn-soft btn-sm" onClick={clearLiveCache}>
+                  恢复静态排期
+                </button>
+              </>
+            ) : null}
+          </div>
+        </div>
       </section>
 
       <div className="cal-layout">

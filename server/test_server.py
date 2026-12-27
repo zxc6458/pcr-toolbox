@@ -46,6 +46,13 @@ class StandaloneServerTest(unittest.TestCase):
                 "profile": {"clan_name": "测试公会"},
                 "detail": {"available": True, "bosses": []},
             },
+            calendar_fetcher=lambda uid, key: {
+                "source": "game_server",
+                "fetched_at": "2026-12-27T11:00:00+08:00",
+                "events": [{"id": "e1", "title": "普通掉落 3 倍", "kind": "福利", "start": "2026-12-26T05:00:00+08:00", "end": "2026-12-30T04:59:59+08:00", "description": ""}],
+                "gacha_pools": [],
+                "errors": {"home": "", "gacha": ""},
+            },
             ex_equip_batch_updater=lambda uid, key, changes: {
                 "applied": len(changes),
                 "skipped": 0,
@@ -90,6 +97,12 @@ class StandaloneServerTest(unittest.TestCase):
             data3 = json.loads(r3.read().decode("utf-8"))
             self.assertEqual(r3.status, 200)
             self.assertEqual(data3["data"]["profile"]["clan_name"], "测试公会")
+
+            conn.request("GET", "/api/account/calendar", headers={"Cookie": cookie_pair})
+            r_cal = conn.getresponse()
+            data_cal = json.loads(r_cal.read().decode("utf-8"))
+            self.assertEqual(r_cal.status, 200)
+            self.assertEqual(data_cal["data"]["events"][0]["title"], "普通掉落 3 倍")
 
             batch = json.dumps({"changes": [{"unit_id": 100101, "frame": "clan_battle", "position": 1, "serial_id": 10}]}).encode("utf-8")
             conn.request(

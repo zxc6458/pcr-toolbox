@@ -669,6 +669,39 @@ class GameSession:
             support_list_error=support_list_error,
         )
 
+    def fetch_game_calendar(self) -> dict[str, Any]:
+        """一次登录读取游戏服务器当前实时活动、双倍庆典与扭蛋卡池。"""
+        self.login()
+        load_data, _headers = self._request("load/index", crypted=True, fields=[("carrier", "OPPO")])
+        home_data: dict[str, Any] = {}
+        home_error = ""
+        try:
+            home_data, _headers = self._request(
+                "home/index",
+                crypted=True,
+                fields=[
+                    ("message_id", 1),
+                    ("tips_id_list", []),
+                    ("is_first", 1),
+                    ("gold_history", 0),
+                ],
+            )
+        except PcrGameError as exc:
+            home_error = str(exc)
+        gacha_data: dict[str, Any] = {}
+        gacha_error = ""
+        try:
+            gacha_data, _headers = self._request("gacha/index", crypted=True, fields=[])
+        except PcrGameError as exc:
+            gacha_error = str(exc)
+        return build_game_calendar(
+            load_data,
+            home_data=home_data,
+            gacha_data=gacha_data,
+            home_error=home_error,
+            gacha_error=gacha_error,
+        )
+
     def update_support_setting(
         self,
         *,
@@ -1238,6 +1271,17 @@ def fetch_clan_battle(
     """建立一次游戏会话并读取公会战资料。同步阻塞，调用方放到线程。"""
     session = GameSession(uid=uid, access_key=access_key, timeout=timeout)
     return session.fetch_clan_battle(include_supports=include_supports)
+
+
+def fetch_game_calendar(
+    uid: str,
+    access_key: str,
+    *,
+    timeout: float = HTTP_TIMEOUT_SECONDS,
+) -> dict[str, Any]:
+    """建立一次游戏会话并读取实时活动与扭蛋卡池。同步阻塞，调用方放到线程。"""
+    session = GameSession(uid=uid, access_key=access_key, timeout=timeout)
+    return session.fetch_game_calendar()
 
 
 # ── 编解码与错误处理 ────────────────────────────────────────────────────
@@ -1966,4 +2010,279 @@ def build_web_data(
             support_error=support_error,
             load_data=load_data,
         ),
+    }
+
+
+# ── 游戏实时活动与卡池整理 ──────────────────────────────────────────────
+
+_CAMPAIGN_LABELS: dict[int, tuple[str, str]] = {
+    31: ("「普通关卡」掉落量庆典", "drop"),
+    32: ("「困难关卡」掉落量庆典", "drop"),
+    34: ("「探索」掉落量庆典", "drop"),
+    35: ("「地下城」玛那庆典", "drop"),
+    37: ("「普通关卡」玛那庆典", "drop"),
+    38: ("「困难关卡」玛那庆典", "drop"),
+    39: ("「高难关卡」掉落量庆典", "drop"),
+    41: ("「圣迹/神殿调查」掉落量庆典", "drop"),
+    42: ("「圣迹/神殿调查」玛那庆典", "drop"),
+    45: ("「高难关卡」玛那庆典", "drop"),
+    49: ("大师币获得量庆典", "drop"),
+    51: ("「困难关卡」挑战次数增加庆典", "count"),
+    52: ("「高难关卡」挑战次数增加庆典", "count"),
+    61: ("「普通关卡」玩家经验庆典", "drop"),
+    62: ("「困难关卡」玩家经验庆典", "drop"),
+}
+
+
+def _to_shanghai_iso(value: Any) -> str:
+    """把游戏服务器返回的 Unix 时间戳或日期时间字符串转为 +08:00 ISO 字符串。"""
+    from datetime import timedelta, timezone
+
+    tz_cn = timezone(timedelta(hours=8))
+    as_num = _as_int(value)
+    if as_num is not None and as_num > 1_000_000_000:
+        ts = as_num / 1000.0 if as_num > 10_000_000_000 else float(as_num)
+        return datetime.fromtimestamp(ts, tz=tz_cn).isoformat(timespec="seconds")
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    if "T" in text and ("+" in text or text.endswith("Z")):
+        return text
+    normalized = text.replace("/", "-")
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            dt = datetime.strptime(normalized, fmt).replace(tzinfo=tz_cn)
+            return dt.isoformat(timespec="seconds")
+        except ValueError:
+            continue
+    return ""
+
+
+def _format_campaign_value(value: Any, mode: str) -> str:
+    num = _as_int(value)
+    if num is None or num <= 0:
+        return ""
+    if mode == "count":
+        return f"+{num} 次"
+    if num >= 1000:
+        ratio = num / 1000.0
+        text = f"{ratio:g}"
+        return f"{text} 倍"
+    return f"{num}"
+
+
+def _infer_pool_type(title: str, raw: dict[str, Any]) -> str:
+    name = str(title or "")
+    if "复刻" in name:
+        return "复刻"
+    if "新手" in name or "冲刺" in name:
+        return "新手"
+    if "必得" in name or "★3" in name or "3★" in name:
+        return "必得"
+    if "附奖" in name or "赠品" in name or raw.get("prize_reward_info"):
+        return "附奖"
+    if "限定" in name or "公主庆典" in name or "FES" in name.upper():
+        return "限定"
+    if "白金" in name or "常驻" in name:
+        return "常驻"
+    return "精选"
+
+
+def _extract_featured_char_ids(raw: dict[str, Any]) -> list[str]:
+    result: list[str] = []
+    seen: set[str] = set()
+    for key in ("pickup_unit_ids", "pickup_list", "unit_ids", "target_unit_ids"):
+        for item in _as_list(raw.get(key)):
+            val = (
+                _as_int(item)
+                if not isinstance(item, dict)
+                else _as_int(item.get("unit_id") or item.get("id"))
+            )
+            if val is None or val <= 0:
+                continue
+            char_id = str(val // 100 if val >= 100000 else val)
+            if char_id not in seen:
+                seen.add(char_id)
+                result.append(char_id)
+    return result
+
+
+def build_game_calendar(
+    load_data: dict[str, Any] | None,
+    *,
+    home_data: dict[str, Any] | None = None,
+    gacha_data: dict[str, Any] | None = None,
+    home_error: str = "",
+    gacha_error: str = "",
+    fetched_at: str | None = None,
+) -> dict[str, Any]:
+    """把 load/index、home/index、gacha/index 里的实时活动、双倍庆典与卡池整理为前端日历结构。"""
+    from datetime import timedelta, timezone
+
+    tz_cn = timezone(timedelta(hours=8))
+    load = _as_dict(load_data)
+    home = _as_dict(home_data)
+    gacha = _as_dict(gacha_data)
+    now_iso = fetched_at or datetime.now(tz=tz_cn).isoformat(timespec="seconds")
+
+    events: list[dict[str, Any]] = []
+    seen_event_ids: set[str] = set()
+
+    def add_event(
+        event_id: str,
+        title: str,
+        kind: str,
+        start: str,
+        end: str,
+        description: str = "",
+    ) -> None:
+        if not event_id or event_id in seen_event_ids or not title or not start or not end:
+            return
+        seen_event_ids.add(event_id)
+        events.append(
+            {
+                "id": event_id,
+                "title": title,
+                "kind": kind,
+                "start": start,
+                "end": end,
+                "description": description,
+            }
+        )
+
+    # 1. 双倍/多倍掉落与庆典（campaign_list）
+    raw_campaigns = _as_list(home.get("campaign_list")) + _as_list(load.get("campaign_list"))
+    for raw in raw_campaigns:
+        entry = _as_dict(raw)
+        cid = _as_int(entry.get("id")) or _as_int(entry.get("campaign_id")) or 0
+        cat = _as_int(entry.get("campaign_category")) or 0
+        start = _to_shanghai_iso(entry.get("start_time"))
+        end = _to_shanghai_iso(entry.get("end_time"))
+        if not start or not end:
+            continue
+        base_label, mode = _CAMPAIGN_LABELS.get(cat, (f"游戏庆典活动（类型 {cat}）", "drop"))
+        custom_name = str(entry.get("name") or entry.get("title") or "").strip()
+        val_text = _format_campaign_value(entry.get("value"), mode)
+        title = custom_name or (f"{base_label} {val_text}".strip() if val_text else base_label)
+        desc = f"来自游戏服务器实时庆典（category={cat}）" + (f"，倍率/加成：{val_text}" if val_text else "")
+        add_event(f"game-campaign-{cid or cat}-{start[:10]}", title, "福利", start, end, desc)
+
+    # 2. 剧情活动 / 复刻活动（event_statuses / hatsune_list / event_list）
+    raw_story_events = (
+        _as_list(home.get("event_statuses"))
+        + _as_list(load.get("event_statuses"))
+        + _as_list(home.get("hatsune_list"))
+        + _as_list(load.get("hatsune_list"))
+    )
+    for raw in raw_story_events:
+        entry = _as_dict(raw)
+        eid = _as_int(entry.get("event_id")) or _as_int(entry.get("id")) or 0
+        start = _to_shanghai_iso(entry.get("start_time"))
+        end = _to_shanghai_iso(entry.get("end_time"))
+        if not start or not end:
+            continue
+        raw_title = str(entry.get("title") or entry.get("name") or "").strip()
+        is_rerun = bool(entry.get("is_revival") or entry.get("original_event_id") or "复刻" in raw_title)
+        title = raw_title or (f"复刻剧情活动 #{eid}" if is_rerun else f"剧情活动 #{eid}")
+        kind = "复刻" if is_rerun else "活动"
+        add_event(
+            f"game-event-{eid or start[:10]}",
+            title,
+            kind,
+            start,
+            end,
+            "来自游戏服务器实时活动状态。",
+        )
+
+    # 3. 每日免费十连（free_gacha_info / campaign_freegacha）
+    for raw in (
+        _as_list(home.get("free_gacha_info"))
+        + _as_list(load.get("free_gacha_info"))
+        + _as_list(gacha.get("campaign_freegacha"))
+        + ([gacha.get("campaign_info")] if isinstance(gacha.get("campaign_info"), dict) else [])
+    ):
+        entry = _as_dict(raw)
+        start = _to_shanghai_iso(entry.get("start_time"))
+        end = _to_shanghai_iso(entry.get("end_time"))
+        if not start or not end:
+            continue
+        remain = _as_int(entry.get("remain_count")) or _as_int(entry.get("free_gacha_count")) or 0
+        desc = f"剩余可免费抽取次数：{remain}" if remain > 0 else "活动期间可参与免费扭蛋。"
+        add_event(f"game-freegacha-{start[:10]}", "免费扭蛋庆典", "福利", start, end, desc)
+
+    # 4. 公会战日程（clan_battle_schedule / clan_battle_top_info）
+    for raw in (
+        _as_list(home.get("clan_battle_schedule"))
+        + ([home.get("clan_battle_top_info")] if isinstance(home.get("clan_battle_top_info"), dict) else [])
+        + ([load.get("clan_battle_top_info")] if isinstance(load.get("clan_battle_top_info"), dict) else [])
+    ):
+        entry = _as_dict(raw)
+        cb_id = _as_int(entry.get("clan_battle_id")) or _as_int(entry.get("id")) or 0
+        start = _to_shanghai_iso(entry.get("start_time") or entry.get("release_time"))
+        end = _to_shanghai_iso(entry.get("end_time"))
+        if not start or not end:
+            continue
+        title = f"公会战（第 {cb_id} 期）" if cb_id > 0 else "公会战"
+        add_event(f"game-clanbattle-{cb_id or start[:10]}", title, "公会战", start, end, "来自游戏服务器公会战日程。")
+
+    # 5. 露娜之塔日程（tower_schedule / tower_status）
+    for raw in (
+        _as_list(home.get("tower_schedule"))
+        + ([load.get("tower_status")] if isinstance(load.get("tower_status"), dict) else [])
+    ):
+        entry = _as_dict(raw)
+        tid = _as_int(entry.get("tower_schedule_id")) or _as_int(entry.get("id")) or 0
+        start = _to_shanghai_iso(entry.get("start_time"))
+        end = _to_shanghai_iso(entry.get("end_time"))
+        if not start or not end:
+            continue
+        add_event(f"game-tower-{tid or start[:10]}", "露娜之塔开放", "露娜之塔", start, end, "来自游戏服务器露娜之塔日程。")
+
+    # 6. 当前扭蛋卡池（gacha/index 的 gacha_info）
+    gacha_pools: list[dict[str, Any]] = []
+    seen_pool_ids: set[str] = set()
+    raw_pools = _as_list(gacha.get("gacha_info")) + _as_list(load.get("gacha_info"))
+    for raw in raw_pools:
+        entry = _as_dict(raw)
+        gid = _as_int(entry.get("id")) or _as_int(entry.get("gacha_id")) or 0
+        # 跳过普通玛那扭蛋（id <= 10002）
+        if 0 < gid <= 10002:
+            continue
+        start = _to_shanghai_iso(entry.get("start_time"))
+        end = _to_shanghai_iso(entry.get("end_time"))
+        if not start or not end:
+            continue
+        pool_id = f"game-gacha-{gid or start[:10]}"
+        if pool_id in seen_pool_ids:
+            continue
+        seen_pool_ids.add(pool_id)
+        title = str(entry.get("gacha_name") or entry.get("name") or "").strip() or f"扭蛋卡池 #{gid}"
+        note = str(entry.get("description") or entry.get("description_2") or "").strip()
+        free_count = _as_int(entry.get("free_gacha_count")) or 0
+        if free_count > 0:
+            note = f"{note}（含免费 {free_count} 抽）".strip() if note else f"含免费 {free_count} 抽"
+        gacha_pools.append(
+            {
+                "id": pool_id,
+                "title": title,
+                "type": _infer_pool_type(title, entry),
+                "start": start,
+                "end": end,
+                "featured": _extract_featured_char_ids(entry),
+                "note": note,
+            }
+        )
+
+    events.sort(key=lambda item: (item["start"], item["id"]))
+    gacha_pools.sort(key=lambda item: (item["start"], item["id"]))
+
+    return {
+        "source": "game_server",
+        "fetched_at": now_iso,
+        "events": events,
+        "gacha_pools": gacha_pools,
+        "errors": {
+            "home": str(home_error or ""),
+            "gacha": str(gacha_error or ""),
+        },
     }

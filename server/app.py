@@ -45,6 +45,7 @@ from server.pcr_game import (  # noqa: E402
     SupportSettingError,
     fetch_clan_battle,
     fetch_ex_equip,
+    fetch_game_calendar,
     fetch_my_profile,
     fetch_web_data,
     update_ex_equip_batch,
@@ -101,6 +102,7 @@ class StandaloneApp:
         ex_equip_updater: Callable[..., dict[str, Any]] | None = None,
         ex_equip_batch_updater: Callable[..., dict[str, Any]] | None = None,
         clan_battle_fetcher: Callable[..., dict[str, Any]] | None = None,
+        calendar_fetcher: Callable[..., dict[str, Any]] | None = None,
         logger: logging.Logger | None = None,
     ) -> None:
         self.dist_dir = Path(dist_dir).resolve()
@@ -121,6 +123,7 @@ class StandaloneApp:
         self.ex_equip_updater = ex_equip_updater or update_ex_equip_setting
         self.ex_equip_batch_updater = ex_equip_batch_updater or update_ex_equip_batch
         self.clan_battle_fetcher = clan_battle_fetcher or fetch_clan_battle
+        self.calendar_fetcher = calendar_fetcher or fetch_game_calendar
         self.logger = logger or logging.getLogger("pcr-toolbox-server")
 
     def close(self) -> None:
@@ -461,6 +464,10 @@ class StandaloneHandler(BaseHTTPRequestHandler):
                 return
             if path == "/api/account/clan_battle":
                 data = self.app.clan_battle_fetcher(account.uid, account.access_key, include_supports=True)
+                self._send_json(200, {"status": "ok", "data": data})
+                return
+            if path == "/api/account/calendar":
+                data = self.app.calendar_fetcher(account.uid, account.access_key)
                 self._send_json(200, {"status": "ok", "data": data})
                 return
         except PcrGameError as exc:
