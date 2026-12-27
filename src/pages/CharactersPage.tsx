@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Calculator, Database, ExternalLink, RefreshCw, Search } from 'lucide-react';
+import { Calculator, Database, RefreshCw, Search } from 'lucide-react';
 import {
   allAttackTypes,
   allAttributes,
@@ -447,11 +447,7 @@ export function CharactersPage() {
 
         <div className="filter-row__meta">
           显示 <strong>{filtered.length}</strong> / {characters.length} 位角色
-          {masterData ? ` · 已合并国服官方 master.mdb (${masterData.manifest_ver})` : ''}
-          {' · '}基础图鉴来自{' '}
-          <a className="text-link" href="https://priwiki.aochan.top/characters" target="_blank" rel="noreferrer">
-            青酱笔记
-          </a>
+          {masterData ? ` · 官方主数据版本 ${masterData.manifest_ver}` : ''}
         </div>
       </div>
 
@@ -562,29 +558,11 @@ export function CharactersPage() {
               </div>
             ) : null}
 
-            <div className="detail-block">
-              <h4>数据来源</h4>
-              <p>
-                {masterData
-                  ? `已合并国服官方 master.mdb（${masterData.manifest_ver}）与青酱笔记数据。`
-                  : '属性、类型、定位、站位、获取类型、专武、六星与实装日期来自青酱笔记。点击页面上方「同步国服官方主数据」可补充国服官方简介与最新角色。'}
-              </p>
-            </div>
-
             <div className="char-detail__actions">
               <Link to={`/calculator?char=${selected.id}`} className="btn btn-primary">
                 <Calculator size={16} />
                 去算培养
               </Link>
-              <a
-                className="btn btn-soft"
-                href={`https://priwiki.aochan.top/characters/${selected.id}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <ExternalLink size={15} />
-                来源详情页
-              </a>
               <button type="button" className="btn btn-soft" onClick={() => setSelectedId(null)}>
                 关闭
               </button>

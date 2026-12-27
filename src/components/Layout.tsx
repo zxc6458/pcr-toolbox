@@ -3,7 +3,6 @@ import {
   Calculator,
   CalendarDays,
   Home,
-  Info,
   ListChecks,
   Sparkles,
   User,
@@ -53,16 +52,6 @@ export function Layout() {
           ))}
         </nav>
 
-        <div className="side-note">
-          <div className="side-note__title">
-            <Sparkles size={14} />
-            数据来源
-          </div>
-          <p>
-            角色与公会战作业来自公开资料站；活动/卡池按官方半月刊人工整理；轴表等仍为示例数据。数据文件在{' '}
-            <code>src/data</code>。
-          </p>
-        </div>
         <div className="side-version">PCR Toolbox · v0.1</div>
       </aside>
 
@@ -91,10 +80,6 @@ export function Layout() {
 
         <main className="main">
           <Outlet />
-          <footer className="site-footer">
-            <Info size={14} />
-            <span>角色与公会战作业来自公开资料站，活动/卡池按官方半月刊人工整理；部分工具仍为示例数据，实际内容以游戏内为准。</span>
-          </footer>
         </main>
       </div>
 

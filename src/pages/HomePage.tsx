@@ -3,15 +3,14 @@ import {
   ArrowRight,
   Calculator,
   CalendarDays,
-  Info,
   ListChecks,
   Sparkles,
   Users,
 } from 'lucide-react';
 import { characters } from '../data/characters';
-import { calendarMeta, events, gachaPools } from '../data/calendar';
-import { clanJobs, clanMeta } from '../data/clanbattle';
-import { formatDateTime, formatFullDate, formatRange, getStatus } from '../lib/date';
+import { events, gachaPools } from '../data/calendar';
+import { clanJobs } from '../data/clanbattle';
+import { formatFullDate, formatRange, getStatus } from '../lib/date';
 import { cx, eventKindClass, poolTypeClass } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { Countdown } from '../components/Countdown';
@@ -207,20 +206,6 @@ export function HomePage() {
             );
           })}
         </div>
-      </section>
-
-      <section className="notice">
-        <Info size={16} />
-        <p>
-          角色图鉴（{characters.length} 名，来自青酱笔记）与公会战作业（{clanJobs.length} 条，来自踩蘑菇作业网
-          {clanMeta.periodLabel}）采集于 {formatDateTime(clanMeta.fetchedAt)}。活动 {events.length} 条、卡池{' '}
-          {gachaPools.length} 个整理自官方「{calendarMeta.label}」（人工校对，来源见{' '}
-          <a href={calendarMeta.sourceUrl} target="_blank" rel="noreferrer">
-            官方原帖
-          </a>
-          ）；轴表与排刀示例仍是示例数据。角色与公会战作业可运行{' '}
-          <code>npm run sync:data</code> 更新；活动/卡池每次新半月刊需人工更新；排刀、轴表与提醒保存在本机浏览器。
-        </p>
       </section>
     </div>
   );

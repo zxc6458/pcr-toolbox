@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
-import { ExternalLink, Search, Upload } from 'lucide-react';
-import { clanJobs as builtinJobs, clanMeta, STAGE_LABELS, STAGE_ORDER } from '../../data/clanbattle';
+import { Search, Upload } from 'lucide-react';
+import { clanJobs as builtinJobs, STAGE_LABELS, STAGE_ORDER } from '../../data/clanbattle';
 import { characterMap } from '../../data/characters';
 import type { ClanJob, ClanStage } from '../../types';
 import { ImportJobsModal } from '../../components/ImportJobsModal';
 import { Lineup } from '../../components/Lineup';
-import { formatDateTime } from '../../lib/date';
 import { loadCustomJobs, saveCustomJobs } from '../../lib/customJobs';
 import { cx, formatWan } from '../../lib/format';
 import { showToast } from '../../lib/toast';
@@ -130,17 +129,6 @@ export function JobsTab() {
             <Upload size={14} />
             导入作业{customJobs.length > 0 ? ` (${customJobs.length})` : ''}
           </button>
-        </div>
-        <div className="source-line">
-          来源：
-          <a className="text-link" href={clanMeta.sourceUrl} target="_blank" rel="noreferrer">
-            {clanMeta.source} <ExternalLink size={12} />
-          </a>{' '}
-          · {clanMeta.periodLabel} · 数据更新于 {formatDateTime(clanMeta.dataUpdatedAt)} · 采集于{' '}
-          {formatDateTime(clanMeta.fetchedAt)}
-          {clanMeta.hiddenStageJobs > 0
-            ? `（另有 ${clanMeta.hiddenStageJobs} 条隐藏阶段作业未导入）`
-            : ''}
         </div>
       </div>
 

@@ -16,7 +16,7 @@ export function ClanBattlePage() {
       <PageHeader
         eyebrow="CLAN BATTLE"
         title="公会战工具"
-        desc="作业表数据来自踩蘑菇作业网（最新一期）；排刀板、轴表与示例排刀为演示数据，排刀和自定义轴保存在本机浏览器。"
+        desc="查看或导入公会战作业；排刀板与自定义轴保存在本机。"
       />
 
       <Tabs
