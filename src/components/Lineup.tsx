@@ -1,4 +1,5 @@
-import { characterMap } from '../data/characters';
+import { useMemo } from 'react';
+import { loadEffectiveCharacterMap } from '../lib/customJobs';
 import { cx } from '../lib/format';
 import { Avatar, type AvatarSize } from './Avatar';
 
@@ -13,6 +14,7 @@ export function Lineup({
   className?: string;
   showNames?: boolean;
 }) {
+  const characterMap = useMemo(() => loadEffectiveCharacterMap(), []);
   return (
     <div className={cx('lineup', className)}>
       {ids.map((id, index) => {
@@ -21,7 +23,7 @@ export function Lineup({
           return (
             <div className="lineup__slot" key={`${id}-${index}`}>
               <span className={cx('avatar', `avatar--${size}`, 'avatar--missing')}>?</span>
-              {showNames && <span className="lineup__name">未知</span>}
+              {showNames && <span className="lineup__name">#{id}</span>}
             </div>
           );
         }

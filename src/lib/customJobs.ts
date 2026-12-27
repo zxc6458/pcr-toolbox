@@ -9,10 +9,53 @@
  *    `1王 D面 物理 42000万 1346,1812,1295,1330,1351 自动 备注`
  */
 
-import type { AutoMode, ClanJob, ClanStage, JobType } from '../types';
+import type { AutoMode, Character, ClanJob, ClanStage, JobType } from '../types';
+import { characterMap as staticCharacterMap } from '../data/characters';
 import { nativeHttpText } from './pcrNative';
 
 const CUSTOM_JOBS_KEY = 'pcr.customClanJobs.v1';
+const CUSTOM_BOSSES_KEY = 'pcr.customClanBosses.v1';
+const MASTER_CACHE_KEY = 'pcr.officialMasterChars.v1';
+
+/** 合并内置静态角色图鉴与手机缓存的国服官方 master.mdb 角色图鉴。 */
+export function loadEffectiveCharacterMap(): Record<string, Character> {
+  const merged: Record<string, Character> = { ...staticCharacterMap };
+  try {
+    const raw = window.localStorage.getItem(MASTER_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { characters?: Character[] };
+      if (parsed && Array.isArray(parsed.characters)) {
+        for (const item of parsed.characters) {
+          if (item && item.id) {
+            merged[item.id] = merged[item.id] ? { ...merged[item.id], ...item } : item;
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return merged;
+}
+
+export function loadCachedBossNames(): Record<number, string> {
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_BOSSES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<number, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveCachedBossNames(names: Record<number, string>): void {
+  try {
+    window.localStorage.setItem(CUSTOM_BOSSES_KEY, JSON.stringify(names));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function loadCustomJobs(): ClanJob[] {
   try {
@@ -180,18 +223,18 @@ async function fetchCaimoguJobs(url: string): Promise<ClanJob[]> {
   };
   if (cookie) apiHeaders.Cookie = cookie;
 
-  const [iconResp, dataResp] = await Promise.all([
-    nativeHttpText('https://www.caimogu.cc/gzlj/data/icon?date=&lang=zh-cn', { headers: apiHeaders }),
-    nativeHttpText('https://www.caimogu.cc/gzlj/data?date=&lang=zh-cn', { headers: apiHeaders }),
-  ]);
+  const iconResp = await nativeHttpText('https://www.caimogu.cc/gzlj/data/icon?date=&lang=zh-cn', {
+    headers: apiHeaders,
+  });
+  const dataResp = await nativeHttpText('https://www.caimogu.cc/gzlj/data?date=&lang=zh-cn', {
+    headers: apiHeaders,
+  });
   if (iconResp.status >= 400 || dataResp.status >= 400) {
     throw new Error(`拉取踩蘑菇作业接口失败（HTTP ${iconResp.status}/${dataResp.status}）`);
   }
 
-  const iconJson = JSON.parse(iconResp.text) as {
-    data?: { boss?: Array<{ id?: string | number; iconValue?: string }> };
-  };
-  const dataJson = JSON.parse(dataResp.text) as {
+  let iconJson: { data?: unknown };
+  let dataJson: {
     data?: Array<{
       id?: string | number;
       stage?: number;
@@ -207,14 +250,42 @@ async function fetchCaimoguJobs(url: string): Promise<ClanJob[]> {
       }>;
     }>;
   };
+  try {
+    iconJson = JSON.parse(iconResp.text) as { data?: unknown };
+    dataJson = JSON.parse(dataResp.text);
+  } catch {
+    const preview = (dataResp.text || iconResp.text || '').replace(/\s+/g, ' ').slice(0, 80);
+    throw new Error(`踩蘑菇接口未返回有效 JSON（可能触发风控或网络异常）：${preview}`);
+  }
 
-  const bossIcons = Array.isArray(iconJson?.data?.boss) ? iconJson.data.boss : [];
+  // /gzlj/data/icon 返回 data: [icon0, icon1, icon2, bossIcons]（长度 >= 4，第 4 项为 1~5 王列表）
+  const iconArrays = iconJson?.data;
   const bossNumberById = new Map<string, number>();
-  bossIcons.forEach((item, idx) => {
-    bossNumberById.set(String(item.id ?? ''), idx + 1);
-  });
+  const bossNames: Record<number, string> = {};
+  if (Array.isArray(iconArrays) && Array.isArray(iconArrays[3])) {
+    (iconArrays[3] as Array<{ id?: string | number; iconValue?: string }>).forEach((item, idx) => {
+      const bossNum = idx + 1;
+      bossNumberById.set(String(item.id ?? ''), bossNum);
+      const name = String(item.iconValue ?? '').trim();
+      if (name) bossNames[bossNum] = name;
+    });
+    saveCachedBossNames(bossNames);
+  }
 
   const rows = Array.isArray(dataJson?.data) ? dataJson.data : [];
+  if (bossNumberById.size === 0 && rows.length > 0) {
+    // 兜底：若 icon 结构变化，按 rows 中出现的 Boss ID 顺序编号 1..5
+    let nextBoss = 1;
+    for (const row of rows) {
+      const key = String(row.id ?? '');
+      if (key && !bossNumberById.has(key) && nextBoss <= 5) {
+        bossNumberById.set(key, nextBoss);
+        nextBoss += 1;
+      }
+    }
+  }
+
+  const charMap = loadEffectiveCharacterMap();
   const jobs: ClanJob[] = [];
   for (const row of rows) {
     const boss = bossNumberById.get(String(row.id ?? '')) ?? 0;
@@ -224,6 +295,11 @@ async function fetchCaimoguJobs(url: string): Promise<ClanJob[]> {
     for (const hw of homework) {
       const team = (Array.isArray(hw.unit) ? hw.unit : []).map((u) => String(u)).slice(0, 5);
       if (team.length === 0) continue;
+      const attacks = new Set(
+        team.map((cid) => charMap[cid]?.attackType).filter((t): t is '物理' | '魔法' => Boolean(t)),
+      );
+      const jobType: JobType =
+        attacks.size === 1 ? [...attacks][0] : attacks.size > 1 ? '混编' : '物理';
       const damageWan = Number(hw.damage ?? 0);
       const autoMode: AutoMode =
         Number(hw.auto) === 2 ? '手动' : Number(hw.auto) === 1 ? '自动/半自动' : Number(hw.auto) === 0 ? '半自动' : '未知';
@@ -237,7 +313,7 @@ async function fetchCaimoguJobs(url: string): Promise<ClanJob[]> {
         stage,
         team,
         damage: Number.isFinite(damageWan) ? Math.round(damageWan * 10000) : 0,
-        type: '物理',
+        type: jobType,
         autoMode,
         remain: Number(hw.remain) === 1,
         videos,

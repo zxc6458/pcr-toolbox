@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Search, Upload } from 'lucide-react';
 import { clanJobs as builtinJobs, STAGE_LABELS, STAGE_ORDER } from '../../data/clanbattle';
-import { characterMap } from '../../data/characters';
 import type { ClanJob, ClanStage } from '../../types';
 import { ImportJobsModal } from '../../components/ImportJobsModal';
 import { Lineup } from '../../components/Lineup';
-import { loadCustomJobs, saveCustomJobs } from '../../lib/customJobs';
+import { loadCustomJobs, loadEffectiveCharacterMap, saveCustomJobs } from '../../lib/customJobs';
 import { cx, formatWan } from '../../lib/format';
 import { showToast } from '../../lib/toast';
 
@@ -20,6 +19,7 @@ export function JobsTab() {
   const [importOpen, setImportOpen] = useState(false);
 
   const clanJobs = useMemo(() => [...customJobs, ...builtinJobs], [customJobs]);
+  const characterMap = useMemo(() => loadEffectiveCharacterMap(), []);
 
   const stages = useMemo(
     () => STAGE_ORDER.filter((item) => clanJobs.some((job) => job.stage === item)),
@@ -67,7 +67,7 @@ export function JobsTab() {
         .toLowerCase();
       return tokens.every((token) => text.includes(token));
     });
-  }, [clanJobs, boss, stage, type, keyword]);
+  }, [clanJobs, characterMap, boss, stage, type, keyword]);
 
   return (
     <div className="tab-panel">

@@ -3,8 +3,7 @@ import { ExternalLink, RefreshCw, ShieldCheck, Sparkles, Swords, Upload, Users }
 import { Avatar } from '../../components/Avatar';
 import { ImportJobsModal } from '../../components/ImportJobsModal';
 import { bosses as catalogBosses, clanJobs as builtinJobs, STAGE_LABELS, STAGE_ORDER } from '../../data/clanbattle';
-import { characterMap } from '../../data/characters';
-import { loadCustomJobs, saveCustomJobs } from '../../lib/customJobs';
+import { loadCachedBossNames, loadCustomJobs, loadEffectiveCharacterMap, saveCustomJobs } from '../../lib/customJobs';
 import {
   evaluateTeamBox,
   lapToStage,
@@ -83,6 +82,8 @@ export function ClanBattleTab({
   const [importOpen, setImportOpen] = useState(false);
 
   const clanJobs = useMemo(() => [...customJobs, ...builtinJobs], [customJobs]);
+  const characterMap = useMemo(() => loadEffectiveCharacterMap(), []);
+  const bossNames = useMemo(() => loadCachedBossNames(), [customJobs]);
 
   function handleImportedJobs(jobs: ClanJob[]): void {
     const next = [...jobs, ...customJobs];
@@ -179,11 +180,11 @@ export function ClanBattleTab({
       const liveBoss = liveByOrder.get(order);
       return {
         order,
-        name: catalog?.name ?? `${order} 王`,
+        name: bossNames[order] || catalog?.name || `${order} 王`,
         live: liveBoss,
       };
     });
-  }, [detail]);
+  }, [detail, bossNames]);
 
   const evaluatedJobs = useMemo(() => {
     return clanJobs
