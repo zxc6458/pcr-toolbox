@@ -1,13 +1,37 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Copy, Info, Star, Users } from 'lucide-react';
-import { characters, characterMap } from '../data/characters';
+import { characters as staticCharacters } from '../data/characters';
 import { equipmentRules, starSteps } from '../data/rules';
 import { Avatar } from '../components/Avatar';
 import { PageHeader } from '../components/PageHeader';
 import { calcRankPlan, calcStarPlan } from '../lib/calc';
 import { cx } from '../lib/format';
 import { showToast } from '../lib/toast';
+import type { Character } from '../types';
+
+const MASTER_CACHE_KEY = 'pcr.officialMasterChars.v1';
+
+function loadAvailableCharacters(): Character[] {
+  const byId = new Map<string, Character>();
+  for (const item of staticCharacters) {
+    byId.set(item.id, item);
+  }
+  try {
+    const raw = window.localStorage.getItem(MASTER_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { characters?: Character[] };
+      if (parsed && Array.isArray(parsed.characters)) {
+        for (const item of parsed.characters) {
+          if (item && item.id) byId.set(item.id, item);
+        }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return [...byId.values()];
+}
 
 function positionClass(position: string): string {
   if (position === '前卫') return 'front';
@@ -17,8 +41,10 @@ function positionClass(position: string): string {
 
 export function CalculatorPage() {
   const [params, setParams] = useSearchParams();
+  const characters = useMemo(() => loadAvailableCharacters(), []);
   const requestedId = params.get('char');
-  const selected = (requestedId && characterMap[requestedId]) || characters[0];
+  const selected =
+    (requestedId ? characters.find((c) => c.id === requestedId) : undefined) ?? characters[0] ?? null;
 
   const maxRank = equipmentRules.maxRank;
   const [fromStar, setFromStar] = useState<number>(3);
@@ -29,7 +55,7 @@ export function CalculatorPage() {
   useEffect(() => {
     setFromStar(3);
     setToStar(5);
-  }, [selected.id]);
+  }, [selected?.id]);
 
   const starPlan = useMemo(
     () => calcStarPlan(starSteps, fromStar, toStar),
@@ -39,6 +65,27 @@ export function CalculatorPage() {
     () => calcRankPlan(equipmentRules.ranks, fromRank, toRank),
     [fromRank, toRank],
   );
+
+  if (!selected) {
+    return (
+      <div className="page">
+        <PageHeader
+          eyebrow="CALCULATOR"
+          title="培养计算器"
+          desc="选择角色，估算升星碎片与 Rank 装备需求。"
+        />
+        <section className="card empty">
+          <p>当前还没有角色数据。请先前往「角色图鉴」同步国服官方主数据后再使用培养计算器。</p>
+          <div style={{ marginTop: 12 }}>
+            <Link to="/characters" className="btn btn-primary btn-sm">
+              <Users size={15} />
+              前往角色图鉴
+            </Link>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   const selectCharacter = (id: string) => {
     setParams({ char: id }, { replace: true });
