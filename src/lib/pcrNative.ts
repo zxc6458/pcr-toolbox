@@ -278,21 +278,27 @@ function asInt(v: unknown): number {
   return 0;
 }
 
+const NULL_KEY_SENTINEL = '__PCR_NIL__';
+
 function noNullKey(value: unknown): unknown {
-  if (value instanceof Map) {
-    const obj: Record<string, unknown> = {};
-    for (const [k, v] of value.entries()) {
-      if (k !== null && k !== undefined) obj[String(k)] = noNullKey(v);
-    }
-    return obj;
-  }
   if (Array.isArray(value)) return value.map(noNullKey);
   if (value && typeof value === 'object') {
     const rec = value as Record<string, unknown>;
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(rec)) {
-      if (k !== 'null') out[k] = noNullKey(v);
+    const keys = Object.keys(rec);
+    if (NULL_KEY_SENTINEL in rec) {
+      const nonNullKeys = keys.filter((k) => k !== NULL_KEY_SENTINEL);
+      if (nonNullKeys.every((k) => /^-?\d+$/.test(k))) {
+        return nonNullKeys
+          .map((k) => [Number(k), noNullKey(rec[k])] as const)
+          .sort((a, b) => a[0] - b[0])
+          .map(([, v]) => v);
+      }
+      const out: Record<string, unknown> = {};
+      for (const k of nonNullKeys) out[k] = noNullKey(rec[k]);
+      return out;
     }
+    const out: Record<string, unknown> = {};
+    for (const k of keys) out[k] = noNullKey(rec[k]);
     return out;
   }
   return value;
@@ -389,7 +395,10 @@ class NativeGameSession {
       const ct = decoded.subarray(0, decoded.length - 32);
       const rk = bytesToUtf8(decoded.subarray(decoded.length - 32));
       const plain = aesDecrypt(ct, rk);
-      value = asDict(noNullKey(msgpackDecode(plain)));
+      const rawDecoded = msgpackDecode(plain, {
+        mapKeyConverter: (key) => (key === null || key === undefined ? NULL_KEY_SENTINEL : String(key)),
+      });
+      value = asDict(noNullKey(rawDecoded));
     } else {
       value = asDict(JSON.parse(bytesToUtf8(rawBytes)));
     }

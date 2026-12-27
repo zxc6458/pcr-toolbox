@@ -4476,6 +4476,18 @@ code {
   border-bottom-color: var(--line);
 }
 
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .mobile-link {
+  background: var(--surface-2);
+  color: var(--ink-2);
+  border-color: var(--line);
+}
+
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .mobile-link.is-active {
+  background: var(--brand);
+  color: #fff;
+  border-color: var(--brand);
+}
+
 :is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .theme-dot {
   border-color: rgba(255, 255, 255, 0.3);
 }
