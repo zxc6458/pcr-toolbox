@@ -9,6 +9,14 @@ import { characterMap } from '../data/characters';
 import { formatDateTime } from '../lib/date';
 import { formatInt } from '../lib/format';
 import { showToast } from '../lib/toast';
+import {
+  apiFetch,
+  clearApkSessionToken,
+  getApiOrigin,
+  isNativeApp,
+  setApiOrigin,
+  setApkSessionToken,
+} from '../lib/api';
 import { ExEquipTab } from './account/ExEquipTab';
 import { ClanBattleTab } from './account/ClanBattleTab';
 
@@ -220,6 +228,8 @@ export function PersonalCenterPage() {
   const [loginStatusText, setLoginStatusText] = useState('');
   const [loginError, setLoginError] = useState('');
   const [captchaVisible, setCaptchaVisible] = useState(false);
+  const [serverUrlInput, setServerUrlInput] = useState(() => getApiOrigin());
+  const nativeApp = isNativeApp();
   const [pickerSlot, setPickerSlot] = useState<{
     groupKey: string;
     groupLabel: string;
@@ -280,10 +290,8 @@ export function PersonalCenterPage() {
     setError('');
     let response: Response;
     try {
-      response = await fetch(`${API_BASE}/data`, {
+      response = await apiFetch(`${API_BASE}/data`, {
         method: 'GET',
-        credentials: 'same-origin',
-        cache: 'no-store',
       });
     } catch (err) {
       setData(null);
@@ -329,10 +337,8 @@ export function PersonalCenterPage() {
     try {
       let response: Response;
       try {
-        response = await fetch(`${API_BASE}/support`, {
+        response = await apiFetch(`${API_BASE}/support`, {
           method: 'POST',
-          credentials: 'same-origin',
-          cache: 'no-store',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ group: groupKey, position, action, unit_id: unitId }),
         });
@@ -378,16 +384,15 @@ export function PersonalCenterPage() {
     setLoginStatusText('正在连接 B 站游戏 SDK 登录…');
     setCaptchaVisible(false);
     try {
-      const response = await fetch(`${API_BASE}/login-password`, {
+      const response = await apiFetch(`${API_BASE}/login-password`, {
         method: 'POST',
-        credentials: 'same-origin',
-        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ account: acc, password: pwd }),
+        body: JSON.stringify({ account: acc, password: pwd, return_token: Boolean(getApiOrigin() || nativeApp) }),
       });
       const payload = (await response.json().catch(() => null)) as {
         status?: string;
         message?: string;
+        session_token?: string;
         gt?: string;
         challenge?: string;
         gt_user_id?: string;
@@ -396,6 +401,7 @@ export function PersonalCenterPage() {
         throw new Error(payload?.message || `登录失败（HTTP ${response.status}）。`);
       }
       if (payload.status === 'ok') {
+        if (payload.session_token) setApkSessionToken(payload.session_token);
         setPasswordInput('');
         setLoginStatusText('');
         await loadData();
@@ -430,10 +436,8 @@ export function PersonalCenterPage() {
               setLoginStatusText('验证通过，正在完成登录…');
               void (async () => {
                 try {
-                  const verifyResp = await fetch(`${API_BASE}/login-verify`, {
+                  const verifyResp = await apiFetch(`${API_BASE}/login-verify`, {
                     method: 'POST',
-                    credentials: 'same-origin',
-                    cache: 'no-store',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                       account: acc,
@@ -441,15 +445,18 @@ export function PersonalCenterPage() {
                       gt_user_id: gtUserId,
                       challenge: result.geetest_challenge,
                       validate: result.geetest_validate,
+                      return_token: Boolean(getApiOrigin() || nativeApp),
                     }),
                   });
                   const verifyData = (await verifyResp.json().catch(() => null)) as {
                     status?: string;
                     message?: string;
+                    session_token?: string;
                   } | null;
                   if (!verifyResp.ok || verifyData?.status !== 'ok') {
                     throw new Error(verifyData?.message || `验证失败（HTTP ${verifyResp.status}）。`);
                   }
+                  if (verifyData.session_token) setApkSessionToken(verifyData.session_token);
                   setPasswordInput('');
                   setCaptchaVisible(false);
                   setLoginStatusText('');
@@ -490,14 +497,13 @@ export function PersonalCenterPage() {
 
   async function handleLogout(): Promise<void> {
     try {
-      await fetch(`${API_BASE}/logout`, {
+      await apiFetch(`${API_BASE}/logout`, {
         method: 'POST',
-        credentials: 'same-origin',
-        cache: 'no-store',
       });
     } catch {
       // 接口不可用时也清理本页状态。
     }
+    clearApkSessionToken();
     setData(null);
     setError('');
     setStatus('unauthenticated');
@@ -505,18 +511,28 @@ export function PersonalCenterPage() {
 
   async function handleUnbind(): Promise<void> {
     try {
-      await fetch(`${API_BASE}/unbind`, {
+      await apiFetch(`${API_BASE}/unbind`, {
         method: 'POST',
-        credentials: 'same-origin',
-        cache: 'no-store',
       });
     } catch {
       // 忽略网络错误
     }
+    clearApkSessionToken();
     setData(null);
     setError('');
     setStatus('unauthenticated');
     showToast({ title: '已解除本机账号绑定', tone: 'success' });
+  }
+
+  function handleSaveServerUrl(): void {
+    const saved = setApiOrigin(serverUrlInput);
+    setServerUrlInput(saved);
+    showToast({
+      title: saved ? '已保存后端地址' : '已恢复同源默认地址',
+      message: saved || '将直接请求当前站点同源接口',
+      tone: 'success',
+    });
+    void loadData();
   }
 
   function handleUnauthorized(): void {
@@ -546,6 +562,25 @@ export function PersonalCenterPage() {
         </section>
         <section className="card account-code-card account-login-card">
           <h3 className="account-code-card__title">B 站账号登录</h3>
+          {(nativeApp || serverUrlInput) ? (
+            <div className="account-login-form" style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px dashed var(--line)' }}>
+              <label className="field">
+                <span>后端服务器地址（Android APK 必填）</span>
+                <input
+                  className="input"
+                  type="url"
+                  value={serverUrlInput}
+                  onChange={(event) => setServerUrlInput(event.target.value)}
+                  placeholder="例如 https://your-domain.example.com 或 http://192.168.1.10:3100"
+                />
+              </label>
+              <div className="account-login-actions">
+                <button type="button" className="btn btn-soft btn-sm" onClick={handleSaveServerUrl}>
+                  保存并测试连接
+                </button>
+              </div>
+            </div>
+          ) : null}
           <form
             className="account-login-form"
             autoComplete="off"
@@ -614,8 +649,27 @@ export function PersonalCenterPage() {
           <p>{error}</p>
         </section>
         <p className="account-hint">
-          请确认后端 <code>python server/app.py</code> 正在运行；如果是游戏登录态已过期，可点击下方按钮重新登录。
+          请确认后端 <code>python server/app.py</code> 正在运行；如果是 Android APK，请先在下方填写你的后端地址（如局域网 IP 或公网域名）。
         </p>
+        <section className="card account-code-card account-login-card" style={{ marginBottom: 12 }}>
+          <div className="account-login-form">
+            <label className="field">
+              <span>后端服务器地址</span>
+              <input
+                className="input"
+                type="url"
+                value={serverUrlInput}
+                onChange={(event) => setServerUrlInput(event.target.value)}
+                placeholder="例如 https://your-domain.example.com 或 http://192.168.1.10:3100"
+              />
+            </label>
+            <div className="account-login-actions">
+              <button type="button" className="btn btn-primary btn-sm" onClick={handleSaveServerUrl}>
+                保存并重新连接
+              </button>
+            </div>
+          </div>
+        </section>
         <div className="account-actions">
           <button type="button" className="btn btn-soft btn-sm account-retry" onClick={() => void loadData()}>
             <RefreshCw size={15} />

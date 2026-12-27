@@ -89,21 +89,34 @@ class StandaloneServerTest(unittest.TestCase):
             r1.read()
             self.assertEqual(r1.status, 401)
 
-            # 2) 网页账密直接登录拿 Cookie
-            body = json.dumps({"account": "user@example.com", "password": "secret"}).encode("utf-8")
+            # 2) 网页账密直接登录拿 Cookie 与 APK session_token
+            body = json.dumps({"account": "user@example.com", "password": "secret", "return_token": True}).encode("utf-8")
             conn.request(
                 "POST",
                 "/api/account/login-password",
                 body=body,
-                headers={"Content-Type": "application/json", "Content-Length": str(len(body))},
+                headers={
+                    "Content-Type": "application/json",
+                    "Content-Length": str(len(body)),
+                    "Origin": "https://localhost",
+                },
             )
             r2 = conn.getresponse()
             data2 = json.loads(r2.read().decode("utf-8"))
             self.assertEqual(r2.status, 200)
             self.assertEqual(data2["status"], "ok")
+            self.assertEqual(r2.getheader("Access-Control-Allow-Origin"), "https://localhost")
+            apk_token = data2.get("session_token") or ""
+            self.assertTrue(len(apk_token) > 10)
             cookie = r2.getheader("Set-Cookie") or ""
             self.assertIn("pcr_web_session=", cookie)
             cookie_pair = cookie.split(";", 1)[0]
+
+            # 2b) APK 通过 X-Session-Token 访问 /api/account/data（无需 Cookie）
+            conn.request("GET", "/api/account/data", headers={"X-Session-Token": apk_token, "Origin": "https://localhost"})
+            r_tok = conn.getresponse()
+            r_tok.read()
+            self.assertEqual(r_tok.status, 200)
 
             # 3) 带 Cookie 读取 /api/account/clan_battle 与批量 EX
             conn.request("GET", "/api/account/clan_battle", headers={"Cookie": cookie_pair})

@@ -166,6 +166,8 @@ class StandaloneApp:
         if not origin:
             return True
         parsed = urlsplit(origin)
+        if parsed.scheme == "capacitor" and (parsed.hostname or "").lower() == "localhost":
+            return True
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             return False
         origin_norm = f"{parsed.scheme}://{parsed.netloc}".lower()
@@ -313,6 +315,12 @@ class StandaloneHandler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "DENY")
+        origin = str(self.headers.get("Origin") or "").strip()
+        host = str(self.headers.get("Host") or "").strip()
+        if origin and self.app.origin_allowed(origin, host):
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Access-Control-Allow-Credentials", "true")
+            self.send_header("Vary", "Origin")
         for name, value in extra_headers or []:
             self.send_header(name, value)
         self.end_headers()
@@ -355,6 +363,9 @@ class StandaloneHandler(BaseHTTPRequestHandler):
         return data
 
     def _session_token(self) -> str:
+        header_token = str(self.headers.get("X-Session-Token") or "").strip()
+        if header_token:
+            return header_token
         raw = str(self.headers.get("Cookie") or "")
         if not raw:
             return ""
@@ -444,6 +455,23 @@ class StandaloneHandler(BaseHTTPRequestHandler):
         cache_control = "public, max-age=31536000, immutable" if rel.startswith("assets/") else "no-cache"
         self._send_bytes(200, target.read_bytes(), content_type, cache_control=cache_control)
 
+    def do_OPTIONS(self) -> None:  # noqa: N802
+        origin = str(self.headers.get("Origin") or "").strip()
+        host = str(self.headers.get("Host") or "").strip()
+        if not self.app.origin_allowed(origin, host):
+            self._send_json(403, {"status": "error", "message": "请求来源校验失败"})
+            return
+        self._send_bytes(
+            204,
+            b"",
+            "text/plain; charset=utf-8",
+            extra_headers=[
+                ("Access-Control-Allow-Methods", "GET, POST, OPTIONS"),
+                ("Access-Control-Allow-Headers", "Content-Type, X-Session-Token"),
+                ("Access-Control-Max-Age", "600"),
+            ],
+        )
+
     def do_HEAD(self) -> None:  # noqa: N802
         self.do_GET()
 
@@ -525,6 +553,8 @@ class StandaloneHandler(BaseHTTPRequestHandler):
             except AccountStoreError as exc:
                 self._send_json(500, {"status": "error", "message": f"保存凭据失败：{exc}"})
                 return
+            if session_token and body.get("return_token"):
+                result = {**result, "session_token": session_token}
             headers = [("Set-Cookie", self.app.session_cookie(session_token))] if session_token else None
             self._send_json(200, result, extra_headers=headers)
             return
@@ -548,6 +578,8 @@ class StandaloneHandler(BaseHTTPRequestHandler):
             except AccountStoreError as exc:
                 self._send_json(500, {"status": "error", "message": f"保存凭据失败：{exc}"})
                 return
+            if session_token and body.get("return_token"):
+                result = {**result, "session_token": session_token}
             self._send_json(
                 200,
                 result,

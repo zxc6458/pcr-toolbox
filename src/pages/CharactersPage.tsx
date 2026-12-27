@@ -17,6 +17,7 @@ import { Modal } from '../components/Modal';
 import { PageHeader } from '../components/PageHeader';
 import { cx } from '../lib/format';
 import { showToast } from '../lib/toast';
+import { apiFetch } from '../lib/api';
 
 interface CharacterEntry extends Character {
   comment?: string;
@@ -127,10 +128,8 @@ export function CharactersPage() {
   async function syncOfficialMaster(): Promise<void> {
     setSyncingMaster(true);
     try {
-      const response = await fetch('/api/master/characters', {
+      const response = await apiFetch('/api/master/characters', {
         method: 'GET',
-        credentials: 'same-origin',
-        cache: 'no-store',
       });
       const payload = (await response.json().catch(() => null)) as {
         message?: string;
@@ -169,10 +168,8 @@ export function CharactersPage() {
   async function syncMyBox(): Promise<void> {
     setSyncingBox(true);
     try {
-      const response = await fetch('/api/account/data', {
+      const response = await apiFetch('/api/account/data', {
         method: 'GET',
-        credentials: 'same-origin',
-        cache: 'no-store',
       });
       if (response.status === 401) {
         showToast({

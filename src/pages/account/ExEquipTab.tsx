@@ -20,6 +20,7 @@ import {
 } from '../../lib/exequip';
 import { formatInt } from '../../lib/format';
 import { showToast } from '../../lib/toast';
+import { apiFetch } from '../../lib/api';
 
 interface BoxUnitLite {
   unit_id: number;
@@ -83,10 +84,8 @@ export function ExEquipTab({
     setError('');
     let response: Response;
     try {
-      response = await fetch(`${API_BASE}/ex_equip`, {
+      response = await apiFetch(`${API_BASE}/ex_equip`, {
         method: 'GET',
-        credentials: 'same-origin',
-        cache: 'no-store',
       });
     } catch (err) {
       setData(null);
@@ -131,10 +130,8 @@ export function ExEquipTab({
     try {
       let response: Response;
       try {
-        response = await fetch(`${API_BASE}/ex_equip`, {
+        response = await apiFetch(`${API_BASE}/ex_equip`, {
           method: 'POST',
-          credentials: 'same-origin',
-          cache: 'no-store',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ unit_id: unitId, frame, position: slot, serial_id: serialId }),
         });

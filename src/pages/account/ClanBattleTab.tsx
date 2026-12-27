@@ -19,6 +19,7 @@ import {
 } from '../../lib/exequip';
 import { cx, formatInt, formatWan } from '../../lib/format';
 import { showToast } from '../../lib/toast';
+import { apiFetch } from '../../lib/api';
 import type { ClanJob, ClanStage } from '../../types';
 
 interface ApiEnvelope<T> {
@@ -82,10 +83,8 @@ export function ClanBattleTab({
     setError('');
     let response: Response;
     try {
-      response = await fetch(`${API_BASE}/clan_battle`, {
+      response = await apiFetch(`${API_BASE}/clan_battle`, {
         method: 'GET',
-        credentials: 'same-origin',
-        cache: 'no-store',
       });
     } catch {
       setError('无法连接个人中心公会战接口，请稍后再试。');
@@ -120,10 +119,8 @@ export function ClanBattleTab({
     setExLoading(true);
     setExError('');
     try {
-      const response = await fetch(`${API_BASE}/ex_equip`, {
+      const response = await apiFetch(`${API_BASE}/ex_equip`, {
         method: 'GET',
-        credentials: 'same-origin',
-        cache: 'no-store',
       });
       if (response.status === 401) {
         onUnauthorized();
@@ -214,10 +211,8 @@ export function ClanBattleTab({
     if (!exPlan || exPlan.changes.length === 0) return;
     setApplyingEx(true);
     try {
-      const response = await fetch(`${API_BASE}/ex_equip/batch`, {
+      const response = await apiFetch(`${API_BASE}/ex_equip/batch`, {
         method: 'POST',
-        credentials: 'same-origin',
-        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ changes: exPlan.changes }),
       });

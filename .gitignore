@@ -21,3 +21,6 @@ screenshots/
 accounts.json
 .env
 .env.*
+
+# Capacitor Android generated project (built automatically in GitHub Actions)
+android/

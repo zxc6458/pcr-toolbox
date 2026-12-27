@@ -77,3 +77,11 @@ python -m unittest server/test_server.py
 - 登录密码只在内存中用于单次 B 站 SDK 登录，绝不落盘或写入日志；`access_key` 仅在本地后端加密保存，浏览器端永远接触不到。
 - 如需公网自部署，请务必通过 HTTPS 反向代理（如 Cloudflare Tunnel / Nginx）转发到 `127.0.0.1:3100`，并传入 `--public-origin https://你的域名` 以启用 `Secure` Cookie 与来源校验。
 - 第三方协议参考与署名见 [NOTICE.md](NOTICE.md)。
+
+## Android APK 构建与使用
+
+仓库已内置 Capacitor 配置与 GitHub Actions 工作流（`.github/workflows/build-apk.yml`），**无需本机安装 Android Studio**：
+
+1. 推送代码到 GitHub `main` 分支（或在仓库 **Actions → Build Android APK** 页面点击 **Run workflow**）。
+2. 等待约 2~3 分钟构建完成，在本次运行底部的 **Artifacts** 中下载 `pcr-toolbox-android-apk`，解压得到 `app-debug.apk` 并安装到安卓手机。
+3. 打开 App 进入「个人中心」，填写你的后端地址（如公网域名 `https://your-domain.example.com` 或局域网电脑 `http://192.168.1.x:3100`，局域网使用时电脑端启动 `python server/app.py --host 0.0.0.0 --port 3100`），点击保存并登录即可使用全部功能。

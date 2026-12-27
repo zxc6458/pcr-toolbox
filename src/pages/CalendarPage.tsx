@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Clock, Info, RefreshCw } from 'lucide-react';
 import { calendarMeta, events as staticEvents, gachaPools as staticPools } from '../data/calendar';
 import { showToast } from '../lib/toast';
+import { apiFetch } from '../lib/api';
 import type { GachaPool, GameEvent } from '../types';
 import {
   dateKey,
@@ -164,10 +165,8 @@ export function CalendarPage() {
   async function syncFromGame(): Promise<void> {
     setSyncing(true);
     try {
-      const response = await fetch('/api/account/calendar', {
+      const response = await apiFetch('/api/account/calendar', {
         method: 'GET',
-        credentials: 'same-origin',
-        cache: 'no-store',
       });
       if (response.status === 401) {
         showToast({
