@@ -85,7 +85,7 @@ export function apiUrl(path: string): string {
 /** 统一封装后端请求：APK 未配后端时直连 B 站/游戏服务器；否则自动拼接服务器地址。 */
 export function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const origin = getApiOrigin();
-  if (!origin && isNativeApp() && path.startsWith('/api/account/')) {
+  if (!origin && isNativeApp() && (path.startsWith('/api/account/') || path.startsWith('/api/master/'))) {
     return handleNativeApiRequest(path, init);
   }
   const headers = new Headers(init.headers);
