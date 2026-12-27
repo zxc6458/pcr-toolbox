@@ -53,6 +53,13 @@ class StandaloneServerTest(unittest.TestCase):
                 "gacha_pools": [],
                 "errors": {"home": "", "gacha": ""},
             },
+            master_characters_fetcher=lambda: {
+                "source": "official_master_mdb",
+                "manifest_ver": "202612111840",
+                "fetched_at": "2026-12-27T11:00:00+08:00",
+                "total": 1,
+                "characters": [{"id": "1058", "name": "佩可莉姆"}],
+            },
             ex_equip_batch_updater=lambda uid, key, changes: {
                 "applied": len(changes),
                 "skipped": 0,
@@ -69,7 +76,14 @@ class StandaloneServerTest(unittest.TestCase):
         tmp, app, httpd, thread, port = self._run_server(need_captcha=False)
         try:
             conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-            # 1) 未登录访问 /api/account/data 返回 401
+            # 1) 未登录访问 /api/master/characters 无需登录即返回 200
+            conn.request("GET", "/api/master/characters")
+            rm = conn.getresponse()
+            dm = json.loads(rm.read().decode("utf-8"))
+            self.assertEqual(rm.status, 200)
+            self.assertEqual(dm["data"]["total"], 1)
+
+            # 2) 未登录访问 /api/account/data 返回 401
             conn.request("GET", "/api/account/data")
             r1 = conn.getresponse()
             r1.read()

@@ -52,6 +52,7 @@ from server.pcr_game import (  # noqa: E402
     update_ex_equip_setting,
     update_support_setting,
 )
+from server.pcr_master import fetch_official_master_characters  # noqa: E402
 from server.pcr_web import (  # noqa: E402
     SESSION_COOKIE_NAME,
     WEB_SESSION_TTL_SECONDS,
@@ -103,6 +104,7 @@ class StandaloneApp:
         ex_equip_batch_updater: Callable[..., dict[str, Any]] | None = None,
         clan_battle_fetcher: Callable[..., dict[str, Any]] | None = None,
         calendar_fetcher: Callable[..., dict[str, Any]] | None = None,
+        master_characters_fetcher: Callable[[], dict[str, Any]] | None = None,
         logger: logging.Logger | None = None,
     ) -> None:
         self.dist_dir = Path(dist_dir).resolve()
@@ -124,6 +126,9 @@ class StandaloneApp:
         self.ex_equip_batch_updater = ex_equip_batch_updater or update_ex_equip_batch
         self.clan_battle_fetcher = clan_battle_fetcher or fetch_clan_battle
         self.calendar_fetcher = calendar_fetcher or fetch_game_calendar
+        self.master_characters_fetcher = master_characters_fetcher or (
+            lambda: fetch_official_master_characters(self.data_dir / "master_cache")
+        )
         self.logger = logger or logging.getLogger("pcr-toolbox-server")
 
     def close(self) -> None:
@@ -448,6 +453,16 @@ class StandaloneHandler(BaseHTTPRequestHandler):
             self._serve_static(path)
             return
         if not self._check_api_guard(path):
+            return
+        if path == "/api/master/characters":
+            try:
+                data = self.app.master_characters_fetcher()
+                self._send_json(200, {"status": "ok", "data": data})
+            except PcrGameError as exc:
+                self._send_json(502, {"status": "error", "message": f"拉取官方角色主数据失败：{exc}"})
+            except Exception as exc:  # noqa: BLE001
+                self.app.logger.warning("GET %s 异常：%s", path, type(exc).__name__)
+                self._send_json(502, {"status": "error", "message": "拉取官方角色主数据失败，请稍后重试。"})
             return
         auth = self._require_account()
         if auth is None:
