@@ -32,13 +32,29 @@ jobs:
       - name: Generate Android project with Capacitor
         run: |
           npx cap add android
+          cp android-native/PcrHttpPlugin.java android/app/src/main/java/com/zxc6458/pcrtoolbox/PcrHttpPlugin.java
           python3 -c '
           from pathlib import Path
-          p = Path("android/app/src/main/AndroidManifest.xml")
-          txt = p.read_text(encoding="utf-8")
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          txt = manifest.read_text(encoding="utf-8")
           if "usesCleartextTraffic" not in txt:
               txt = txt.replace("<application", "<application android:usesCleartextTraffic=\"true\"", 1)
-              p.write_text(txt, encoding="utf-8")
+              manifest.write_text(txt, encoding="utf-8")
+
+          main_act = Path("android/app/src/main/java/com/zxc6458/pcrtoolbox/MainActivity.java")
+          main_act.write_text(
+              "package com.zxc6458.pcrtoolbox;\n\n"
+              "import android.os.Bundle;\n"
+              "import com.getcapacitor.BridgeActivity;\n\n"
+              "public class MainActivity extends BridgeActivity {\n"
+              "    @Override\n"
+              "    public void onCreate(Bundle savedInstanceState) {\n"
+              "        registerPlugin(PcrHttpPlugin.class);\n"
+              "        super.onCreate(savedInstanceState);\n"
+              "    }\n"
+              "}\n",
+              encoding="utf-8",
+          )
           '
           npx cap sync android
 

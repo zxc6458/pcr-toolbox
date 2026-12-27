@@ -9,6 +9,8 @@
 const API_ORIGIN_KEY = 'pcr.apiOrigin.v1';
 const SESSION_TOKEN_KEY = 'pcr.apkSessionToken.v1';
 
+import { handleNativeApiRequest } from './pcrNative';
+
 export function isNativeApp(): boolean {
   if (typeof window === 'undefined') return false;
   const proto = window.location?.protocol ?? '';
@@ -80,9 +82,12 @@ export function apiUrl(path: string): string {
   return origin ? `${origin}${path}` : path;
 }
 
-/** 统一封装后端请求：自动拼接服务器地址，并在跨源/APK 模式下附带 X-Session-Token。 */
+/** 统一封装后端请求：APK 未配后端时直连 B 站/游戏服务器；否则自动拼接服务器地址。 */
 export function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const origin = getApiOrigin();
+  if (!origin && isNativeApp() && path.startsWith('/api/account/')) {
+    return handleNativeApiRequest(path, init);
+  }
   const headers = new Headers(init.headers);
   const token = getApkSessionToken();
   if (token && (origin || isNativeApp())) {

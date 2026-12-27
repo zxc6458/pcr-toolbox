@@ -562,25 +562,11 @@ export function PersonalCenterPage() {
         </section>
         <section className="card account-code-card account-login-card">
           <h3 className="account-code-card__title">B 站账号登录</h3>
-          {(nativeApp || serverUrlInput) ? (
-            <div className="account-login-form" style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px dashed var(--line)' }}>
-              <label className="field">
-                <span>后端服务器地址（Android APK 必填）</span>
-                <input
-                  className="input"
-                  type="url"
-                  value={serverUrlInput}
-                  onChange={(event) => setServerUrlInput(event.target.value)}
-                  placeholder="例如 https://your-domain.example.com 或 http://192.168.1.10:3100"
-                />
-              </label>
-              <div className="account-login-actions">
-                <button type="button" className="btn btn-soft btn-sm" onClick={handleSaveServerUrl}>
-                  保存并测试连接
-                </button>
-              </div>
-            </div>
-          ) : null}
+          <p className="account-hint">
+            {nativeApp && !serverUrlInput
+              ? '当前为手机直连模式：无需电脑或服务器，直接登录 B 站账号读取游戏数据。'
+              : null}
+          </p>
           <form
             className="account-login-form"
             autoComplete="off"
@@ -639,6 +625,30 @@ export function PersonalCenterPage() {
         <p className="account-hint">
           如 B 站触发人机验证，本页会自动加载 <code>static.geetest.com</code> 极验组件；本工具为非官方开源项目，请在本地自部署环境使用并自行评估风险。
         </p>
+        {nativeApp ? (
+          <details className="card account-code-card account-login-card" style={{ marginTop: 10 }}>
+            <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+              高级：连接自建后端服务器（可选，默认手机直连无需填写）
+            </summary>
+            <div className="account-login-form" style={{ marginTop: 10 }}>
+              <label className="field">
+                <span>后端地址（留空即使用手机直连模式）</span>
+                <input
+                  className="input"
+                  type="url"
+                  value={serverUrlInput}
+                  onChange={(event) => setServerUrlInput(event.target.value)}
+                  placeholder="留空 = 手机直连；或填 https://your-domain.example.com"
+                />
+              </label>
+              <div className="account-login-actions">
+                <button type="button" className="btn btn-soft btn-sm" onClick={handleSaveServerUrl}>
+                  保存设置
+                </button>
+              </div>
+            </div>
+          </details>
+        ) : null}
       </>
     );
   } else if (status === 'error') {
