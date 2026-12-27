@@ -22,6 +22,7 @@ interface PcrHttpPluginInterface {
     headers: Record<string, string>;
     bodyBase64: string;
   }>;
+  fetchOfficialCharacters(): Promise<Record<string, unknown>>;
 }
 
 const PcrHttp = registerPlugin<PcrHttpPluginInterface>('PcrHttp');
@@ -1097,11 +1098,8 @@ export async function handleNativeApiRequest(
     }
 
     if (method === 'GET' && path === '/api/master/characters') {
-      return jsonResp(501, {
-        status: 'error',
-        code: 'unsupported_in_native',
-        message: '手机直连模式暂不支持直接解包 43MB 官方 master.mdb；如需同步全量角色图鉴，请在「个人中心 → 高级」填写后端地址后再同步。',
-      });
+      const data = await PcrHttp.fetchOfficialCharacters();
+      return jsonResp(200, { status: 'ok', data });
     }
     const creds = loadCreds();
     if (!creds) {
