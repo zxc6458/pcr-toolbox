@@ -4554,3 +4554,95 @@ code {
   background: rgba(129, 140, 248, 0.18);
   color: #c7d2fe;
 }
+
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .btn-light,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .icon-btn,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .remind-btn,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .preset-btn,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .calc-step,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .tab--active,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .feature-card,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .podium-card,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .char-card,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .modal,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .tl-node__dot,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .account-support-slot__pos,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .cal-cell:hover,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .cal-cell.is-selected {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .btn-light:hover,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .job-video,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .tl-notes {
+  background: var(--surface-2);
+  color: var(--ink-2);
+  border-color: var(--line);
+}
+
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .btn-soft {
+  background: var(--surface-2);
+  color: var(--ink-2);
+  border-color: var(--line);
+}
+
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .tabs {
+  background: var(--surface-2);
+  border-color: var(--line);
+}
+
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .tab {
+  color: var(--muted);
+}
+
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .tab--active {
+  color: var(--ink);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .tag,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .badge {
+  background: var(--surface-2);
+  color: var(--ink-2);
+  border-color: var(--line);
+}
+
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .badge--boss {
+  background: var(--brand);
+  color: #fff;
+  border-color: var(--brand);
+}
+
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .modal-backdrop {
+  background: rgba(0, 0, 0, 0.68);
+}
+
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .cb-boss-card,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .cb-job-item,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .cb-ex-unit,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .cb-log-list li,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .cb-support-pill {
+  background: var(--surface-2);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .account-stat,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .account-unit,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .account-support-slot,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .account-picker__item,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .agenda-row,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .trait {
+  background: var(--surface-2);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .job-card,
+:is([data-theme='dark'], [data-theme='oled'], [data-theme='ocean']) .card {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
