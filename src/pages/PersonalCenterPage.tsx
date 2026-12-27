@@ -17,6 +17,7 @@ import {
   setApiOrigin,
   setApkSessionToken,
 } from '../lib/api';
+import { applyTheme, getSavedTheme, THEME_OPTIONS, type ThemeId } from '../lib/theme';
 import { ExEquipTab } from './account/ExEquipTab';
 import { ClanBattleTab } from './account/ClanBattleTab';
 
@@ -229,7 +230,13 @@ export function PersonalCenterPage() {
   const [loginError, setLoginError] = useState('');
   const [captchaVisible, setCaptchaVisible] = useState(false);
   const [serverUrlInput, setServerUrlInput] = useState(() => getApiOrigin());
+  const [theme, setTheme] = useState<ThemeId>(() => getSavedTheme());
   const nativeApp = isNativeApp();
+
+  function handleThemeChange(next: ThemeId): void {
+    setTheme(next);
+    applyTheme(next);
+  }
   const [pickerSlot, setPickerSlot] = useState<{
     groupKey: string;
     groupLabel: string;
@@ -1055,7 +1062,23 @@ export function PersonalCenterPage() {
         eyebrow="ACCOUNT"
         title="个人中心"
         desc="查看自己的游戏角色 Box、资源、进度、支援角色、EX 装备和公会战资料；可管理支援角色上架与 EX 装备切换。"
-      />
+      >
+        <label className="field" style={{ minWidth: 120 }}>
+          <span>背景配色</span>
+          <select
+            className="select"
+            aria-label="选择背景配色"
+            value={theme}
+            onChange={(event) => handleThemeChange(event.target.value as ThemeId)}
+          >
+            {THEME_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </PageHeader>
       {content}
       <Modal
         open={Boolean(pickerSlot)}
