@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
-import { ExternalLink, Search } from 'lucide-react';
-import { clanJobs, clanMeta, STAGE_LABELS, STAGE_ORDER } from '../../data/clanbattle';
+import { ExternalLink, Search, Upload } from 'lucide-react';
+import { clanJobs as builtinJobs, clanMeta, STAGE_LABELS, STAGE_ORDER } from '../../data/clanbattle';
 import { characterMap } from '../../data/characters';
-import type { ClanStage } from '../../types';
+import type { ClanJob, ClanStage } from '../../types';
+import { ImportJobsModal } from '../../components/ImportJobsModal';
 import { Lineup } from '../../components/Lineup';
 import { formatDateTime } from '../../lib/date';
+import { loadCustomJobs, saveCustomJobs } from '../../lib/customJobs';
 import { cx, formatWan } from '../../lib/format';
+import { showToast } from '../../lib/toast';
 
 const BOSS_NUMBERS = [1, 2, 3, 4, 5];
 
@@ -14,11 +17,27 @@ export function JobsTab() {
   const [stage, setStage] = useState('all');
   const [type, setType] = useState('all');
   const [keyword, setKeyword] = useState('');
+  const [customJobs, setCustomJobs] = useState<ClanJob[]>(() => loadCustomJobs());
+  const [importOpen, setImportOpen] = useState(false);
+
+  const clanJobs = useMemo(() => [...customJobs, ...builtinJobs], [customJobs]);
 
   const stages = useMemo(
     () => STAGE_ORDER.filter((item) => clanJobs.some((job) => job.stage === item)),
-    [],
+    [clanJobs],
   );
+
+  function handleImported(jobs: ClanJob[]): void {
+    const next = [...jobs, ...customJobs];
+    setCustomJobs(next);
+    saveCustomJobs(next);
+  }
+
+  function handleClear(): void {
+    setCustomJobs([]);
+    saveCustomJobs([]);
+    showToast({ title: '已清空自定义导入的作业', tone: 'success' });
+  }
 
   const filtered = useMemo(() => {
     const tokens = keyword
@@ -49,7 +68,7 @@ export function JobsTab() {
         .toLowerCase();
       return tokens.every((token) => text.includes(token));
     });
-  }, [boss, stage, type, keyword]);
+  }, [clanJobs, boss, stage, type, keyword]);
 
   return (
     <div className="tab-panel">
@@ -99,8 +118,18 @@ export function JobsTab() {
             </select>
           </label>
         </div>
-        <div className="filter-row__meta">
-          命中 <strong>{filtered.length}</strong> / {clanJobs.length} 条作业
+        <div className="filter-row__meta" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <span>
+            命中 <strong>{filtered.length}</strong> / {clanJobs.length} 条作业
+          </span>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => setImportOpen(true)}
+          >
+            <Upload size={14} />
+            导入作业{customJobs.length > 0 ? ` (${customJobs.length})` : ''}
+          </button>
         </div>
         <div className="source-line">
           来源：
@@ -116,7 +145,23 @@ export function JobsTab() {
       </div>
 
       {filtered.length === 0 ? (
-        <div className="card empty">没有匹配的作业，换个筛选条件试试。</div>
+        <div className="card empty">
+          <p>
+            {clanJobs.length === 0
+              ? '当前还没有作业数据。你可以点击下方按钮从踩蘑菇网页或 JSON / 文本导入。'
+              : '没有匹配的作业，换个筛选条件试试。'}
+          </p>
+          <div style={{ marginTop: 12 }}>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => setImportOpen(true)}
+            >
+              <Upload size={14} />
+              导入作业（支持网页链接）
+            </button>
+          </div>
+        </div>
       ) : (
         <div className="job-grid">
           {filtered.map((job) => (
@@ -170,6 +215,14 @@ export function JobsTab() {
           ))}
         </div>
       )}
+
+      <ImportJobsModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        existingCount={customJobs.length}
+        onImported={handleImported}
+        onClear={handleClear}
+      />
     </div>
   );
 }

@@ -1023,6 +1023,23 @@ function jsonResp(status: number, payload: Record<string, unknown>): Response {
   });
 }
 
+export async function nativeHttpText(
+  url: string,
+  options: { method?: string; headers?: Record<string, string>; timeoutMs?: number } = {},
+): Promise<{ status: number; headers: Record<string, string>; text: string }> {
+  const resp = await PcrHttp.request({
+    url,
+    method: options.method ?? 'GET',
+    headers: options.headers ?? {},
+    timeoutMs: options.timeoutMs ?? 20000,
+  });
+  return {
+    status: resp.status,
+    headers: resp.headers ?? {},
+    text: bytesToUtf8(base64ToBytes(resp.bodyBase64 || '')),
+  };
+}
+
 export async function handleNativeApiRequest(
   path: string,
   init: RequestInit = {},

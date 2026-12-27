@@ -81,7 +81,17 @@ public class PcrHttpPlugin extends Plugin {
                 JSObject respHeaders = new JSObject();
                 for (Map.Entry<String, List<String>> entry : conn.getHeaderFields().entrySet()) {
                     if (entry.getKey() != null && entry.getValue() != null && !entry.getValue().isEmpty()) {
-                        respHeaders.put(entry.getKey().toLowerCase(), entry.getValue().get(0));
+                        String key = entry.getKey().toLowerCase();
+                        if ("set-cookie".equals(key)) {
+                            StringBuilder sb = new StringBuilder();
+                            for (int i = 0; i < entry.getValue().size(); i++) {
+                                if (i > 0) sb.append("\n");
+                                sb.append(entry.getValue().get(i));
+                            }
+                            respHeaders.put(key, sb.toString());
+                        } else {
+                            respHeaders.put(key, entry.getValue().get(0));
+                        }
                     }
                 }
 

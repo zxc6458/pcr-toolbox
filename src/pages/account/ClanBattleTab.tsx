@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, RefreshCw, ShieldCheck, Sparkles, Swords, Upload, Users } from 'lucide-react';
 import { Avatar } from '../../components/Avatar';
-import { Modal } from '../../components/Modal';
+import { ImportJobsModal } from '../../components/ImportJobsModal';
 import { bosses as catalogBosses, clanJobs as builtinJobs, STAGE_LABELS, STAGE_ORDER } from '../../data/clanbattle';
 import { characterMap } from '../../data/characters';
-import { loadCustomJobs, parseImportedJobs, saveCustomJobs } from '../../lib/customJobs';
+import { loadCustomJobs, saveCustomJobs } from '../../lib/customJobs';
 import {
   evaluateTeamBox,
   lapToStage,
@@ -81,34 +81,13 @@ export function ClanBattleTab({
   const [borrowCharId, setBorrowCharId] = useState<string>('');
   const [customJobs, setCustomJobs] = useState<ClanJob[]>(() => loadCustomJobs());
   const [importOpen, setImportOpen] = useState(false);
-  const [importText, setImportText] = useState('');
 
   const clanJobs = useMemo(() => [...customJobs, ...builtinJobs], [customJobs]);
 
-  function handleImportJobs(): void {
-    try {
-      const parsed = parseImportedJobs(importText);
-      if (parsed.length === 0) {
-        showToast({
-          title: '未解析到有效作业',
-          message: '请粘贴 JSON 数组，或每行一条（如：1王 D面 物理 42000w 1346,1812,1295,1330,1351 自动）。',
-          tone: 'warn',
-        });
-        return;
-      }
-      const next = [...parsed, ...customJobs];
-      setCustomJobs(next);
-      saveCustomJobs(next);
-      setImportText('');
-      setImportOpen(false);
-      showToast({ title: `已导入 ${parsed.length} 条作业`, tone: 'success' });
-    } catch (err) {
-      showToast({
-        title: '导入作业失败',
-        message: err instanceof Error ? err.message : '格式解析出错',
-        tone: 'warn',
-      });
-    }
+  function handleImportedJobs(jobs: ClanJob[]): void {
+    const next = [...jobs, ...customJobs];
+    setCustomJobs(next);
+    saveCustomJobs(next);
   }
 
   function handleClearCustomJobs(): void {
@@ -819,40 +798,13 @@ export function ClanBattleTab({
         </section>
       ) : null}
 
-      <Modal open={importOpen} onClose={() => setImportOpen(false)} title="导入自定义公会战作业" wide>
-        <div className="account-login-form">
-          <p className="account-hint">
-            支持粘贴 JSON（<code>ClanJob[]</code>）或逐行文本（每行一条，用 4 位角色 ID，例如：
-            <code>1王 D面 物理 42000w 1346,1812,1295,1330,1351 自动</code>）。数据仅保存在本机浏览器/App 中。
-          </p>
-          <textarea
-            className="input"
-            rows={8}
-            value={importText}
-            onChange={(event) => setImportText(event.target.value)}
-            placeholder={'1王 D面 物理 42000w 1346,1812,1295,1330,1351 自动\n2王 D面 魔法 38000w 1071,1295,1330,1351,1043 半自动'}
-          />
-          <div className="account-login-actions">
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              disabled={!importText.trim()}
-              onClick={handleImportJobs}
-            >
-              确认导入
-            </button>
-            {customJobs.length > 0 ? (
-              <button
-                type="button"
-                className="btn btn-soft btn-sm"
-                onClick={handleClearCustomJobs}
-              >
-                清空已导入 ({customJobs.length})
-              </button>
-            ) : null}
-          </div>
-        </div>
-      </Modal>
+      <ImportJobsModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        existingCount={customJobs.length}
+        onImported={handleImportedJobs}
+        onClear={handleClearCustomJobs}
+      />
     </div>
   );
 }
