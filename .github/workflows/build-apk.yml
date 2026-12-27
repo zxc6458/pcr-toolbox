@@ -26,8 +26,8 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Sync latest PCR data & build web bundle
-        run: npm run sync:data
+      - name: Build web bundle (offline, no third-party scraping)
+        run: npm run build:offline
 
       - name: Generate Android project with Capacitor
         run: |

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:offline": "node scripts/init-empty-data.mjs && npm run build",
     "sync:data": "node scripts/sync-pcr-data.mjs && npm run build",
     "preview": "vite preview",
     "test": "vitest run"

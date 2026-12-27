@@ -80,8 +80,11 @@ python -m unittest server/test_server.py
 
 ## Android APK 构建与使用
 
-仓库已内置 Capacitor 配置与 GitHub Actions 工作流（`.github/workflows/build-apk.yml`），**无需本机安装 Android Studio**：
+仓库已内置 Capacitor 配置与 GitHub Actions 工作流（`.github/workflows/build-apk.yml`），**无需本机安装 Android Studio**，且构建过程**完全离线、不抓取任何第三方数据**：
 
 1. 推送代码到 GitHub `main` 分支（或在仓库 **Actions → Build Android APK** 页面点击 **Run workflow**）。
 2. 等待约 2~3 分钟构建完成，在本次运行底部的 **Artifacts** 中下载 `pcr-toolbox-android-apk`，解压得到 `app-debug.apk` 并安装到安卓手机。
-3. 打开 App 进入「个人中心」，填写你的后端地址（如公网域名 `https://your-domain.example.com` 或局域网电脑 `http://192.168.1.x:3100`，局域网使用时电脑端启动 `python server/app.py --host 0.0.0.0 --port 3100`），点击保存并登录即可使用全部功能。
+3. 打开 App 后：
+   - 在「个人中心」填写你的后端地址（如公网域名 `https://your-domain.example.com` 或局域网电脑 `http://192.168.1.x:3100`，局域网使用时电脑端启动 `python server/app.py --host 0.0.0.0 --port 3100`），点击保存并登录；
+   - 在「角色图鉴」点击「同步国服官方主数据」直接从国服官方 `master.mdb` 读取全量角色；
+   - 在个人中心「公会战」点击「导入作业」即可导入你自己的刀表（支持 JSON 或逐行文本）并使用一键备战。
